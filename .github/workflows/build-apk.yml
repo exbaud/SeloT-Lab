@@ -3,6 +3,8 @@ name: Build SEIoT-Lab APK
 on:
   push:
     branches: [ main, master ]
+  pull_request:
+    branches: [ main ]
   workflow_dispatch:
 
 jobs:
@@ -23,11 +25,17 @@ jobs:
         with:
           gradle-version: '9.3.1'
 
-      - name: Restaurer le keystore debug
-        run: base64 -d debug.keystore.base64 > debug.keystore
+      - name: Générer le keystore debug
+        run: |
+          if [ ! -f debug.keystore ]; then
+            keytool -genkeypair -keystore debug.keystore \
+              -storepass android -keypass android -alias androiddebugkey \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
 
       - name: Compiler l'APK Debug
-        run: gradle assembleDebug
+        run: gradle assembleDebug --no-daemon
 
       - name: Publier l'APK en Artifact
         uses: actions/upload-artifact@v4

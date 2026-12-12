@@ -1,6 +1,7 @@
 package com.example
 
 import android.Manifest
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -44,6 +45,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.domain.model.LabModule
@@ -81,7 +83,13 @@ class MainActivity : ComponentActivity() {
                 }
 
                 if (state.showSplash) {
-                    ExBaudSplashScreen(onFinished = viewModel::finishSplash)
+                    ExBaudSplashScreen(
+                        onFinished = {
+                            viewModel.finishSplash(
+                                showPermissionPrompt = !hasRequiredRuntimePermissions()
+                            )
+                        }
+                    )
                 } else {
                     if (state.activeModule != LabModule.ACQUISITION) {
                         BackHandler { viewModel.selectModule(LabModule.ACQUISITION) }
@@ -96,16 +104,7 @@ class MainActivity : ComponentActivity() {
                     if (state.showPermissionPrompt) {
                         PermissionOnboardingDialog(
                             onRequestPermissions = {
-                                val perms = buildList {
-                                    add(Manifest.permission.RECORD_AUDIO)
-                                    add(Manifest.permission.ACCESS_FINE_LOCATION)
-                                    add(Manifest.permission.ACCESS_COARSE_LOCATION)
-                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                                        add(Manifest.permission.BLUETOOTH_SCAN)
-                                        add(Manifest.permission.BLUETOOTH_CONNECT)
-                                    }
-                                }.toTypedArray()
-                                permissionLauncher.launch(perms)
+                                permissionLauncher.launch(runtimePermissions())
                             },
                             onContinueSimulatorOnly = viewModel::dismissPermissionPrompt
                         )
@@ -126,6 +125,35 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    private fun hasRequiredRuntimePermissions(): Boolean {
+        val permissions = runtimePermissions()
+        val locationGranted = listOf(
+            Manifest.permission.ACCESS_FINE_LOCATION,
+            Manifest.permission.ACCESS_COARSE_LOCATION
+        ).any { permission ->
+            ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
+        }
+        val otherPermissionsGranted = permissions
+            .filterNot {
+                it == Manifest.permission.ACCESS_FINE_LOCATION ||
+                    it == Manifest.permission.ACCESS_COARSE_LOCATION
+            }
+            .all { permission ->
+                ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
+            }
+        return locationGranted && otherPermissionsGranted
+    }
+
+    private fun runtimePermissions(): Array<String> = buildList {
+        add(Manifest.permission.RECORD_AUDIO)
+        add(Manifest.permission.ACCESS_FINE_LOCATION)
+        add(Manifest.permission.ACCESS_COARSE_LOCATION)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            add(Manifest.permission.BLUETOOTH_SCAN)
+            add(Manifest.permission.BLUETOOTH_CONNECT)
+        }
+    }.toTypedArray()
 }
 
 @Composable

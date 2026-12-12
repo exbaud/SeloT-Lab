@@ -583,8 +583,8 @@ class SEIoTLabViewModel(application: Application) : AndroidViewModel(application
     }
 
     // --- Actions UI Globales ---
-    fun finishSplash() {
-        _uiState.update { it.copy(showSplash = false, showPermissionPrompt = true) }
+    fun finishSplash(showPermissionPrompt: Boolean) {
+        _uiState.update { it.copy(showSplash = false, showPermissionPrompt = showPermissionPrompt) }
     }
 
     fun dismissPermissionPrompt() {
